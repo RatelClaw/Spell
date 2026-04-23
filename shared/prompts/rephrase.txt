@@ -1,0 +1,5 @@
+Rephrase the following text to be clearer and more natural.
+Maintain the same meaning and tone. Return ONLY the rephrased text.
+
+Text: {input}
+Rephrased:

@@ -1,0 +1,5 @@
+Modify the following text according to this instruction: {user_instruction}
+Return ONLY the modified text, no explanations.
+
+Text: {input}
+Modified:

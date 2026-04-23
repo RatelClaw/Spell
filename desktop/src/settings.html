@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spell Settings</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'SF Pro Text', sans-serif;
+      background: #1E1E2E;
+      color: #CDD6F4;
+      -webkit-font-smoothing: antialiased;
+      min-height: 360px;
+    }
+
+    .container { padding: 28px 28px 24px; }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+    .brand-icon { font-size: 26px; }
+    .brand-name {
+      font-size: 20px;
+      font-weight: 700;
+      color: #A89FFF;
+    }
+    .brand-version { font-size: 12px; color: #45425B; margin-top: 2px; }
+
+    .section { margin-bottom: 24px; }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: #6E6A86;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      margin-bottom: 10px;
+    }
+
+    .field-row { display: flex; flex-direction: column; gap: 6px; }
+
+    .field-label {
+      font-size: 13px;
+      color: #908CAA;
+    }
+
+    .input-with-toggle {
+      display: flex;
+      gap: 8px;
+    }
+
+    .field-input {
+      flex: 1;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: #CDD6F4;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s, background 0.15s;
+      font-family: 'SF Mono', Menlo, monospace;
+    }
+    .field-input:focus {
+      border-color: #6C63FF;
+      background: rgba(108,99,255,0.07);
+    }
+    .field-input::placeholder { color: #3D3955; font-family: inherit; }
+
+    .toggle-btn {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: #6E6A86;
+      padding: 9px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .toggle-btn:hover { background: rgba(255,255,255,0.1); color: #CDD6F4; }
+
+    .field-hint {
+      font-size: 11.5px;
+      color: #45425B;
+      line-height: 1.5;
+    }
+    .field-hint a {
+      color: #7c74ff;
+      text-decoration: none;
+    }
+    .field-hint a:hover { text-decoration: underline; }
+
+    .divider {
+      height: 1px;
+      background: rgba(255,255,255,0.06);
+      margin: 20px 0;
+    }
+
+    .save-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .save-btn {
+      background: #6C63FF;
+      border: none;
+      color: white;
+      padding: 10px 28px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      transition: background 0.15s;
+    }
+    .save-btn:hover { background: #7c74ff; }
+    .save-btn:disabled { background: #3D3955; cursor: not-allowed; }
+
+    .status-msg {
+      font-size: 13px;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .status-msg.visible { opacity: 1; }
+    .status-msg.ok  { color: #A6E3A1; }
+    .status-msg.err { color: #F38BA8; }
+
+    .hotkey-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(108,99,255,0.1);
+      border: 1px solid rgba(108,99,255,0.2);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .hotkey-icon { font-size: 20px; }
+    .hotkey-text { font-size: 13px; color: #908CAA; line-height: 1.5; }
+    .hotkey-text strong { color: #A89FFF; }
+
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #3D3955;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="brand">
+    <div class="brand-icon">✨</div>
+    <div>
+      <div class="brand-name">Spell</div>
+      <div class="brand-version">v0.1.0 — Desktop MVP</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">AI Configuration</div>
+    <div class="field-row">
+      <div class="field-label">OpenRouter API Key</div>
+      <div class="input-with-toggle">
+        <input
+          id="api-key"
+          class="field-input"
+          type="password"
+          placeholder="sk-or-v1-xxxxxxxxxxxxxxxx"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button class="toggle-btn" id="toggle-vis" onclick="toggleVisibility()">Show</button>
+      </div>
+      <div class="field-hint">
+        Required for AI processing.
+        <a href="#" onclick="openGroq()">Get your free key at openrouter.ai/keys →</a><br>
+        Free tier: unlimited • Model: Llama 3.1 8B (free)
+      </div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="section">
+    <div class="section-title">How to use</div>
+    <div class="hotkey-info">
+      <div class="hotkey-icon">⌨️</div>
+      <div class="hotkey-text">
+        1. Copy any text (<strong>⌘C</strong>)<br>
+        2. Press <strong>⌘ Shift F</strong> (Mac) or <strong>Ctrl Shift F</strong> (Win)<br>
+        3. Pick an action → result replaces your clipboard
+      </div>
+    </div>
+  </div>
+
+  <div class="save-row">
+    <button class="save-btn" id="save-btn" onclick="saveSettings()">Save</button>
+    <span class="status-msg" id="status-msg"></span>
+  </div>
+
+  <div class="divider"></div>
+  <div class="info-row">
+    <span>Spell Desktop MVP</span>
+    <span>Data stored locally — never sent without your API key</span>
+  </div>
+</div>
+
+<script>
+  // Never access __TAURI__ at the top level — it may not be ready yet.
+  // Always call it lazily inside functions so it resolves at click-time.
+
+  window.addEventListener('DOMContentLoaded', function() {
+    // Load saved key once TAURI is ready
+    var attempts = 0;
+    var timer = setInterval(function() {
+      attempts++;
+      if (window.__TAURI__ && window.__TAURI__.core) {
+        clearInterval(timer);
+        window.__TAURI__.core.invoke('get_settings').then(function(settings) {
+          if (settings && settings.groq_api_key) {
+            document.getElementById('api-key').value = settings.groq_api_key;
+          }
+        }).catch(function(e) { console.error('load settings:', e); });
+      }
+      if (attempts > 20) clearInterval(timer); // give up after 2s
+    }, 100);
+
+    document.getElementById('api-key').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') window.saveSettings();
+    });
+  });
+
+  window.toggleVisibility = function() {
+    var input = document.getElementById('api-key');
+    var btn   = document.getElementById('toggle-vis');
+    if (input.type === 'password') {
+      input.type = 'text';
+      btn.textContent = 'Hide';
+    } else {
+      input.type = 'password';
+      btn.textContent = 'Show';
+    }
+  };
+
+  window.openGroq = function(e) {
+    if (e) e.preventDefault();
+    showStatus('Visit openrouter.ai/keys in your browser', 'ok');
+  };
+
+  window.saveSettings = function() {
+    if (!window.__TAURI__ || !window.__TAURI__.core) {
+      showStatus('App not ready yet, try again', 'err');
+      return;
+    }
+    var apiKey = document.getElementById('api-key').value.trim();
+    var btn    = document.getElementById('save-btn');
+    btn.disabled = true;
+    window.__TAURI__.core.invoke('save_settings', { groqApiKey: apiKey })
+      .then(function() {
+        showStatus('✓ Saved!', 'ok');
+      })
+      .catch(function(err) {
+        showStatus('Error: ' + String(err), 'err');
+      })
+      .finally(function() {
+        btn.disabled = false;
+      });
+  };
+
+  function showStatus(text, type) {
+    var el = document.getElementById('status-msg');
+    el.textContent = text;
+    el.className = 'status-msg visible ' + type;
+    setTimeout(function() { el.classList.remove('visible'); }, 3000);
+  }
+</script>
+</body>
+</html>

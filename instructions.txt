@@ -1,0 +1,564 @@
+# SPELL — Universal Text Correction & Enhancement Tool
+
+## Product Vision
+
+Spell is a system-wide text correction tool that works everywhere — inside any app on Android and Windows. Users select text, and a floating action bubble appears offering: grammar fix, rephrase, translate, and custom instructions. Results replace the selection or copy to clipboard instantly.
+
+**Tagline:** "Select. Fix. Done."
+
+---
+
+## Architecture Overview
+
+```
+┌─────────────────────────────────────────────────────┐
+│                    Spell System                       │
+├──────────────┬──────────────┬───────────────────────┤
+│  Android App │  Windows App │  Shared AI Engine      │
+│  (Flutter)   │  (Rust+Tauri)│  (Gemma 3 1B on-device)│
+├──────────────┴──────────────┴───────────────────────┤
+│              Cloud Fallback (Groq API - Gemma 2 9B)  │
+└─────────────────────────────────────────────────────┘
+```
+
+---
+
+## Tech Stack
+
+| Component | Technology | Why |
+|-----------|-----------|-----|
+| Android App | **Flutter 3.x + Dart** | Cross-platform (iOS later), fast UI, native accessibility service via platform channels |
+| Windows App | **Rust + Tauri 2.x** | Lightweight (~5MB), fast startup, system tray, global hotkeys, clipboard access |
+| On-Device AI | **Gemma 3 1B** via `llama.cpp` (Windows) / **MediaPipe LLM** (Android) | Free, fast (<500ms), works offline, no API cost |
+| Cloud AI Fallback | **Groq API** (free tier) with Gemma 2 9B or Llama 3.1 8B | Complex rewrites, translations, when on-device isn't enough |
+| Local Storage | **SQLite** (via `drift` on Flutter, `rusqlite` on Rust) | History, settings, custom dictionaries |
+| Sync (future) | **Supabase** (free tier) | Cross-device settings sync |
+
+---
+
+## Project Structure
+
+```
+Spell/
+├── android/                    # Flutter project (Android app)
+│   ├── lib/
+│   │   ├── main.dart
+│   │   ├── core/
+│   │   │   ├── ai_engine.dart         # AI inference orchestration
+│   │   │   ├── text_processor.dart     # Text correction logic
+│   │   │   └── clipboard_manager.dart  # Clipboard read/write
+│   │   ├── services/
+│   │   │   ├── accessibility_service.dart  # Platform channel to native
+│   │   │   ├── groq_api_service.dart       # Cloud fallback
+│   │   │   ├── local_model_service.dart    # On-device Gemma via MediaPipe
+│   │   │   └── storage_service.dart        # SQLite via drift
+│   │   ├── ui/
+│   │   │   ├── floating_bubble.dart    # System-wide floating action button
+│   │   │   ├── action_menu.dart        # Fix/Rephrase/Translate/Instruct options
+│   │   │   ├── result_overlay.dart     # Show corrected text overlay
+│   │   │   ├── settings_screen.dart    # App settings
+│   │   │   └── history_screen.dart     # Correction history
+│   │   ├── models/
+│   │   │   ├── correction.dart         # Correction data model
+│   │   │   └── settings.dart           # User preferences model
+│   │   └── utils/
+│   │       ├── prompt_templates.dart   # AI prompt templates
+│   │       └── language_detector.dart  # Detect input language
+│   ├── android/
+│   │   └── app/src/main/
+│   │       ├── kotlin/.../
+│   │       │   ├── AccessibilityService.kt  # Native accessibility service
+│   │       │   ├── FloatingWindowService.kt # Draw-over-apps overlay
+│   │       │   └── ClipboardListener.kt     # Clipboard monitoring
+│   │       └── AndroidManifest.xml
+│   ├── pubspec.yaml
+│   └── test/
+│
+├── desktop/                    # Rust + Tauri project (Windows app)
+│   ├── src-tauri/
+│   │   ├── src/
+│   │   │   ├── main.rs
+│   │   │   ├── tray.rs              # System tray icon & menu
+│   │   │   ├── hotkey.rs            # Global hotkey listener (Ctrl+Shift+F)
+│   │   │   ├── clipboard.rs         # Clipboard monitor & manipulation
+│   │   │   ├── ai_engine.rs         # llama.cpp bindings for Gemma 3 1B
+│   │   │   ├── groq_client.rs       # Cloud fallback API client
+│   │   │   ├── overlay.rs           # Floating popup window near cursor
+│   │   │   └── storage.rs           # SQLite for history/settings
+│   │   ├── Cargo.toml
+│   │   └── tauri.conf.json
+│   ├── src/                          # Tauri frontend (minimal HTML/JS)
+│   │   ├── index.html
+│   │   ├── overlay.html              # Popup overlay UI
+│   │   └── settings.html
+│   └── build/
+│
+├── shared/                     # Shared assets & configs
+│   ├── prompts/
+│   │   ├── grammar_fix.txt           # Prompt: fix grammar & spelling
+│   │   ├── rephrase.txt              # Prompt: rephrase text
+│   │   ├── translate.txt             # Prompt: translate text
+│   │   └── custom_instruct.txt       # Prompt: follow user instruction
+│   ├── models/
+│   │   └── README.md                 # Instructions to download Gemma 3 1B GGUF
+│   └── test_cases/
+│       ├── grammar_tests.json        # Test inputs & expected outputs
+│       └── rephrase_tests.json
+│
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── SETUP.md
+│   ├── ANDROID_ACCESSIBILITY.md      # How the accessibility service works
+│   └── MONETIZATION.md
+│
+├── CLAUDE.md                         # THIS FILE — dev instructions
+└── README.md
+```
+
+---
+
+## Phase 1 Features (MVP)
+
+### Core Actions (triggered on text selection)
+1. **Fix Grammar & Spelling** — auto-correct selected text
+2. **Rephrase** — rewrite in better words, same meaning
+3. **Translate** — translate to user's preferred language (or detect & translate to English)
+4. **Custom Instruct** — text input where user types instruction like "make it formal" or "shorten this"
+
+### Android Behavior
+- Uses **Accessibility Service** to detect text selection in any app
+- Shows a **floating bubble** (like chat heads) near the selection
+- Tap bubble → shows action menu (Fix / Rephrase / Translate / Instruct)
+- Result shown in overlay → user taps "Replace" (auto-pastes) or "Copy"
+- Works in: WhatsApp, Instagram, Gmail, Chrome, Facebook, any text field
+
+### Windows Behavior
+- **System tray app** — always running, minimal resources (~15MB RAM)
+- **Global hotkey**: `Ctrl+Shift+F` — reads clipboard, shows popup near cursor
+- **Alternative flow**: Select text → Ctrl+C → Ctrl+Shift+F → action menu
+- Result shown in popup → "Replace" (auto Ctrl+V) or "Copy to Clipboard"
+
+---
+
+## AI Engine Design
+
+### Prompt Templates
+
+All prompts follow this structure for consistency:
+
+```
+GRAMMAR FIX:
+Fix all grammar, spelling, and punctuation errors in the following text.
+Return ONLY the corrected text with no explanations.
+If the text is already correct, return it unchanged.
+
+Text: {input}
+Corrected:
+```
+
+```
+REPHRASE:
+Rephrase the following text to be clearer and more natural.
+Maintain the same meaning and tone. Return ONLY the rephrased text.
+
+Text: {input}
+Rephrased:
+```
+
+```
+TRANSLATE:
+Translate the following text to {target_language}.
+Return ONLY the translation, no explanations.
+
+Text: {input}
+Translation:
+```
+
+```
+CUSTOM INSTRUCT:
+Modify the following text according to this instruction: {user_instruction}
+Return ONLY the modified text, no explanations.
+
+Text: {input}
+Modified:
+```
+
+### AI Decision Flow
+
+```
+User selects text
+    ↓
+Text length < 200 chars AND action is "Fix Grammar"?
+    → Yes: Use on-device Gemma 3 1B (fast, offline)
+    → No: Text > 200 chars OR action is Rephrase/Translate/Custom?
+        → Check internet connection
+            → Online: Use Groq API (Gemma 2 9B) — faster for complex tasks
+            → Offline: Use on-device model (slower but works)
+```
+
+### Model Setup
+
+**Android (MediaPipe LLM Inference):**
+- Download Gemma 3 1B from Kaggle (TFLite format)
+- Bundle separately (APK + model download on first launch)
+- Model size: ~800MB on device
+- Inference: 200-500ms for short text on modern phones
+
+**Windows (llama.cpp):**
+- Download Gemma 3 1B GGUF from HuggingFace
+- Use `llama-cpp-rs` Rust bindings
+- Model size: ~700MB (Q4_K_M quantization)
+- Inference: 100-300ms on decent CPU
+
+**Cloud Fallback (Groq):**
+- Free tier: 30 requests/min, 14,400/day
+- Model: `gemma2-9b-it` or `llama-3.1-8b-instant`
+- Latency: 200-400ms (Groq is very fast)
+- Used for: complex rewrites, translations, long text
+
+---
+
+## Android Implementation Details
+
+### Accessibility Service (Critical Component)
+
+The accessibility service is the core of the Android app. It intercepts text selection events system-wide.
+
+```kotlin
+// AccessibilityService.kt — Key events to listen for
+class SpellAccessibilityService : AccessibilityService() {
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        when (event.eventType) {
+            // Detect text selection
+            AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED -> {
+                val text = event.text?.toString()
+                val fromIndex = event.fromIndex
+                val toIndex = event.toIndex
+                if (fromIndex != toIndex && text != null) {
+                    // Text is selected — show floating bubble
+                    showFloatingBubble(text.substring(fromIndex, toIndex))
+                }
+            }
+        }
+    }
+
+    override fun onServiceConnected() {
+        val info = AccessibilityServiceInfo().apply {
+            eventTypes = AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED
+            feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
+            flags = AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS
+            notificationTimeout = 100
+        }
+        serviceInfo = info
+    }
+}
+```
+
+**AndroidManifest.xml requirements:**
+```xml
+<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+<service
+    android:name=".AccessibilityService"
+    android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+    android:exported="false">
+    <intent-filter>
+        <action android:name="android.accessibilityservice.AccessibilityService" />
+    </intent-filter>
+    <meta-data
+        android:name="android.accessibilityservice"
+        android:resource="@xml/accessibility_service_config" />
+</service>
+```
+
+### Floating Overlay (Draw Over Apps)
+
+```kotlin
+// FloatingWindowService.kt — shows the bubble and action menu
+class FloatingWindowService : Service() {
+    private lateinit var windowManager: WindowManager
+
+    fun showBubble(selectedText: String) {
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        )
+        // Position near selection or center-bottom
+        params.gravity = Gravity.CENTER
+        // Add bubble view...
+    }
+}
+```
+
+---
+
+## Windows Implementation Details
+
+### System Tray + Global Hotkey
+
+```rust
+// hotkey.rs — Global hotkey registration
+use global_hotkey::{GlobalHotKeyManager, HotKeyState, hotkey::{HotKey, Modifiers, Code}};
+
+pub fn register_hotkeys(manager: &GlobalHotKeyManager) {
+    // Ctrl+Shift+F to trigger Spell
+    let hotkey = HotKey::new(
+        Some(Modifiers::CONTROL | Modifiers::SHIFT),
+        Code::KeyF
+    );
+    manager.register(hotkey).expect("Failed to register hotkey");
+}
+
+// When hotkey pressed:
+// 1. Read clipboard content
+// 2. Show overlay popup near mouse cursor
+// 3. User picks action
+// 4. AI processes → result to clipboard → auto paste
+```
+
+### Overlay Popup
+
+```rust
+// overlay.rs — Tauri window positioned near cursor
+use tauri::Manager;
+
+pub fn show_overlay(app: &tauri::AppHandle, text: &str) {
+    let cursor_pos = get_cursor_position();
+    let window = tauri::WebviewWindowBuilder::new(
+        app,
+        "overlay",
+        tauri::WebviewUrl::App("overlay.html".into())
+    )
+    .inner_size(320.0, 200.0)
+    .position(cursor_pos.x as f64, cursor_pos.y as f64)
+    .decorations(false)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .build()
+    .unwrap();
+}
+```
+
+---
+
+## UI/UX Design Rules
+
+### Design Principles
+- **Speed first** — every interaction under 1 second perceived time
+- **Minimal UI** — bubble → menu → result → done (3 taps max)
+- **Dark/Light** — follow system theme
+- **Accessible** — large touch targets (48dp min), clear contrast
+
+### Color Palette
+- Primary: `#6C63FF` (purple — stands out, modern)
+- Success: `#4CAF50` (green — for corrections applied)
+- Background: `#1E1E2E` (dark) / `#FFFFFF` (light)
+- Text: `#FFFFFF` (dark) / `#1A1A2E` (light)
+
+### Floating Bubble
+- Size: 48x48dp circle
+- Icon: magic wand ✨ or pen icon
+- Appears 200ms after text selection (avoid accidental triggers)
+- Dismisses on tap outside or after 5 seconds
+- Draggable to reposition
+
+### Action Menu (after bubble tap)
+- Horizontal pill buttons: [ Fix ✓ ] [ Rephrase ↻ ] [ Translate 🌐 ] [ Instruct ✎ ]
+- Appears as bottom sheet on Android, popup on Windows
+- Max width: 320dp
+
+### Result Overlay
+- Shows original (dimmed) and corrected text (highlighted)
+- Diff view: red strikethrough for removed, green for added
+- Two buttons: [ Replace ] [ Copy ]
+- Auto-dismiss after 10 seconds
+
+---
+
+## Data Flow
+
+```
+1. TEXT SELECTION
+   Android: AccessibilityService captures selection event
+   Windows: Ctrl+Shift+F reads clipboard
+
+2. BUBBLE APPEARS
+   Show floating bubble near selection/cursor
+   Timeout: auto-dismiss after 5s if no tap
+
+3. USER PICKS ACTION
+   Fix Grammar | Rephrase | Translate | Custom Instruct
+
+4. AI PROCESSING
+   ┌─ Short text + Fix Grammar → On-device Gemma 3 1B
+   ├─ Long text / Complex action → Groq API (if online)
+   └─ Offline + Long text → On-device (with loading indicator)
+
+5. SHOW RESULT
+   Display corrected text in overlay with diff highlighting
+   User taps Replace or Copy
+
+6. APPLY
+   Replace: Paste corrected text into original field
+   Copy: Copy to clipboard, show toast "Copied!"
+
+7. LOG
+   Save to local SQLite: original, corrected, action, timestamp, app_name
+```
+
+---
+
+## Development Phases
+
+### Phase 1: Android MVP (4-6 weeks)
+- [ ] Flutter project setup with platform channels
+- [ ] Accessibility Service (Kotlin) — detect text selection
+- [ ] Floating bubble overlay (draw over apps)
+- [ ] Action menu UI (Fix / Rephrase / Translate / Instruct)
+- [ ] Groq API integration (cloud-first, faster to ship)
+- [ ] Result overlay with Replace/Copy
+- [ ] Basic settings screen (enable/disable, API key)
+- [ ] SQLite history
+
+### Phase 2: On-Device AI (2-3 weeks)
+- [ ] Integrate MediaPipe LLM for Gemma 3 1B on Android
+- [ ] Model download manager (first launch)
+- [ ] AI routing logic (on-device vs cloud)
+- [ ] Offline mode support
+
+### Phase 3: Windows App (3-4 weeks)
+- [ ] Tauri project setup
+- [ ] System tray with icon
+- [ ] Global hotkey (Ctrl+Shift+F)
+- [ ] Clipboard monitoring
+- [ ] Overlay popup UI
+- [ ] llama.cpp integration for Gemma 3 1B
+- [ ] Groq fallback
+
+### Phase 4: Polish & Launch (2-3 weeks)
+- [ ] Play Store listing (screenshots, description)
+- [ ] Windows installer (MSI/NSIS via Tauri)
+- [ ] Onboarding flow (permissions walkthrough)
+- [ ] Analytics (anonymous usage — PostHog free tier)
+- [ ] Error handling & edge cases
+- [ ] Performance optimization
+
+---
+
+## Monetization Strategy
+
+### Free Tier
+- 50 corrections/day (on-device only)
+- Grammar fix + basic rephrase
+- Ads (non-intrusive banner in settings screen only)
+
+### Pro Tier ($2.99/month or $24.99/year)
+- Unlimited corrections
+- Cloud AI for complex tasks
+- Translate to any language
+- Custom instructions
+- No ads
+- Priority support
+
+### Revenue Channels
+1. **Google Play Store** — Pro subscription
+2. **Direct download** (Windows) — Stripe payment
+3. **Lifetime deal** — $49.99 one-time (early adopters)
+
+---
+
+## Coding Standards
+
+### Dart/Flutter
+- Use `riverpod` for state management
+- Follow effective Dart style guide
+- All services as abstract classes with implementations (testable)
+- Error handling: `Result` type pattern (no unhandled exceptions)
+
+### Rust
+- Use `anyhow` for error handling
+- `tokio` for async runtime
+- Follow Rust API guidelines
+- All public functions documented
+
+### General
+- All AI prompts in `/shared/prompts/` — NOT hardcoded
+- All magic numbers as named constants
+- Unit tests for AI processing logic
+- Integration tests for clipboard workflows
+
+---
+
+## Key Dependencies
+
+### Android (pubspec.yaml)
+```yaml
+dependencies:
+  flutter_riverpod: ^2.4.0
+  drift: ^2.14.0        # SQLite
+  http: ^1.2.0           # API calls
+  google_mediapipe: latest # On-device AI (check latest)
+  clipboard_watcher: ^2.0.0
+  flutter_overlay_window: ^0.4.3
+  shared_preferences: ^2.2.0
+```
+
+### Windows (Cargo.toml)
+```toml
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+global-hotkey = "0.6"
+clipboard-rs = "0.2"
+llama-cpp-rs = "0.3"     # or llama-cpp-2
+rusqlite = { version = "0.31", features = ["bundled"] }
+reqwest = { version = "0.12", features = ["json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+anyhow = "1"
+```
+
+---
+
+## Environment Variables
+
+```env
+# .env (NOT committed to git)
+GROQ_API_KEY=gsk_xxxxxxxxxxxx    # Get free key at console.groq.com
+POSTHOG_KEY=phc_xxxxxxxxxxxx     # Optional: analytics
+```
+
+---
+
+## Testing
+
+```bash
+# Android
+cd android && flutter test
+flutter test integration_test/
+
+# Windows
+cd desktop && cargo test
+
+# AI prompt testing
+# Run test_cases/*.json through model and compare outputs
+```
+
+---
+
+## Important Notes
+
+1. **Accessibility Service on Android** requires user to manually enable it in Settings → Accessibility. The onboarding flow MUST guide users through this clearly with screenshots.
+
+2. **Google Play policy**: Accessibility services are heavily scrutinized. The app description must clearly explain why the permission is needed. Avoid any data collection from accessibility events beyond the selected text.
+
+3. **Groq free tier limits**: 30 req/min, 14,400/day. Implement rate limiting and queue on client side. Show "please wait" if rate limited.
+
+4. **Model download**: Gemma 3 1B is ~800MB. Download on WiFi only, show progress, allow pause/resume. Store in app-specific storage.
+
+5. **Privacy**: NEVER send text to cloud without user consent. Default to on-device. Show clear indicator when cloud AI is being used.
+
+6. **Clipboard security on Android 13+**: Apps can only read clipboard when in foreground or via accessibility service. This is why the accessibility service approach is preferred.

@@ -1,0 +1,27 @@
+# Rust / Tauri
+desktop/target/
+desktop/src-tauri/target/
+Cargo.lock
+
+# Secrets
+.env
+*.env.local
+
+
+# macOS
+.DS_Store
+**/.DS_Store
+
+# Android (future)
+android/.dart_tool/
+android/build/
+android/.flutter-plugins
+android/.flutter-plugins-dependencies
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Claude Code (user-local settings, not for sharing)
+.claude/settings.local.json

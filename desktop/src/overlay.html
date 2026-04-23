@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spell</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 360px;
+      height: 310px;
+      background: transparent;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'SF Pro Text', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #app {
+      width: 360px;
+      height: 310px;
+      background: #1E1E2E;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.1);
+      box-shadow: 0 24px 64px rgba(0,0,0,0.6), 0 0 0 0.5px rgba(255,255,255,0.05);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Header ── */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px 9px;
+      background: linear-gradient(135deg, rgba(108,99,255,0.25), rgba(108,99,255,0.1));
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+      -webkit-app-region: drag;
+      flex-shrink: 0;
+    }
+    .logo {
+      font-size: 13px;
+      font-weight: 700;
+      color: #A89FFF;
+      letter-spacing: 0.3px;
+    }
+    .close-btn {
+      background: none;
+      border: none;
+      color: #4C4867;
+      cursor: pointer;
+      font-size: 15px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      -webkit-app-region: no-drag;
+      transition: color 0.15s, background 0.15s;
+      line-height: 1;
+    }
+    .close-btn:hover { color: #ccc; background: rgba(255,255,255,0.08); }
+
+    /* ── Text preview ── */
+    .text-preview {
+      padding: 9px 14px 8px;
+      font-size: 12px;
+      color: #6E6A86;
+      line-height: 1.45;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      flex-shrink: 0;
+      font-style: italic;
+    }
+
+    /* ── States ── */
+    .state { display: none; flex: 1; }
+    .state.active { display: flex; flex-direction: column; }
+
+    /* ── Action grid ── */
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+      padding: 14px;
+      flex: 1;
+      align-content: center;
+    }
+    .action-btn {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.09);
+      color: #CDD6F4;
+      padding: 14px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      transition: all 0.15s;
+      text-align: center;
+      line-height: 1.3;
+    }
+    .action-btn:hover {
+      background: rgba(108,99,255,0.22);
+      border-color: rgba(108,99,255,0.6);
+      color: #fff;
+      transform: translateY(-1px);
+    }
+    .action-btn:active { transform: translateY(0); }
+
+    /* ── Extra input (translate / instruct) ── */
+    .extra-wrap {
+      padding: 16px 14px 14px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .extra-label {
+      font-size: 11px;
+      color: #6E6A86;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      margin-bottom: 9px;
+    }
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+    .extra-field {
+      flex: 1;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.13);
+      color: #CDD6F4;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s, background 0.15s;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    .extra-field:focus {
+      border-color: #6C63FF;
+      background: rgba(108,99,255,0.08);
+    }
+    .extra-field::placeholder { color: #3D3955; }
+    .go-btn {
+      background: #6C63FF;
+      border: none;
+      color: white;
+      padding: 9px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      transition: background 0.15s;
+      white-space: nowrap;
+    }
+    .go-btn:hover { background: #7c74ff; }
+    .back-link {
+      margin-top: 10px;
+      font-size: 12px;
+      color: #45425B;
+      cursor: pointer;
+      display: inline-block;
+      transition: color 0.15s;
+    }
+    .back-link:hover { color: #6E6A86; }
+
+    /* ── Processing ── */
+    .processing-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+    .spinner {
+      width: 30px;
+      height: 30px;
+      border: 3px solid rgba(108,99,255,0.25);
+      border-top-color: #6C63FF;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .processing-label { color: #6E6A86; font-size: 13px; }
+
+    /* ── Result ── */
+    .result-wrap {
+      padding: 12px 14px 14px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+    .text-box {
+      padding: 9px 11px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      line-height: 1.5;
+      max-height: 66px;
+      overflow-y: auto;
+      word-break: break-word;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    .text-box::-webkit-scrollbar { width: 4px; }
+    .text-box::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 2px; }
+    .text-box.original {
+      background: rgba(255,255,255,0.03);
+      color: #45425B;
+      text-decoration: line-through;
+      margin-bottom: 7px;
+    }
+    .text-box.result-text {
+      background: rgba(76,175,80,0.1);
+      border: 1px solid rgba(76,175,80,0.25);
+      color: #CDD6F4;
+      flex: 1;
+    }
+    .btn-row {
+      display: flex;
+      gap: 7px;
+      margin-top: 10px;
+    }
+    .btn-primary {
+      background: #6C63FF;
+      border: none;
+      color: white;
+      padding: 9px 0;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      flex: 1;
+      transition: background 0.15s;
+    }
+    .btn-primary:hover { background: #7c74ff; }
+    .btn-secondary {
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: #CDD6F4;
+      padding: 9px 0;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      flex: 1;
+      transition: all 0.15s;
+    }
+    .btn-secondary:hover { background: rgba(255,255,255,0.12); }
+    .btn-ghost {
+      background: none;
+      border: none;
+      color: #3D3955;
+      padding: 9px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 12px;
+      transition: color 0.15s;
+    }
+    .btn-ghost:hover { color: #6E6A86; }
+
+    /* ── Error ── */
+    .error-wrap {
+      flex: 1;
+      padding: 18px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 12px;
+    }
+    .error-icon { font-size: 26px; }
+    .error-msg {
+      color: #F38BA8;
+      font-size: 12.5px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+    }
+
+    /* ── Empty state ── */
+    .empty-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      color: #45425B;
+      font-size: 13px;
+      text-align: center;
+      padding: 16px;
+      line-height: 1.5;
+    }
+    .empty-icon { font-size: 28px; }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(76,175,80,0.92);
+      color: white;
+      padding: 6px 16px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 500;
+      opacity: 0;
+      transition: opacity 0.2s;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <span class="logo">✨ Spell</span>
+    <button class="close-btn" onclick="closeOverlay()">✕</button>
+  </div>
+
+  <div id="text-preview" class="text-preview"></div>
+
+  <!-- State: action select -->
+  <div id="s-actions" class="state">
+    <div class="action-grid">
+      <button class="action-btn" onclick="selectAction('fix')">Fix Grammar ✓</button>
+      <button class="action-btn" onclick="selectAction('rephrase')">Rephrase ↻</button>
+      <button class="action-btn" onclick="selectAction('translate')">Translate 🌐</button>
+      <button class="action-btn" onclick="selectAction('instruct')">Instruct ✎</button>
+    </div>
+  </div>
+
+  <!-- State: extra input (translate / instruct) -->
+  <div id="s-extra" class="state">
+    <div class="extra-wrap">
+      <div id="extra-label" class="extra-label">Language</div>
+      <div class="input-row">
+        <input id="extra-field" class="extra-field" type="text" placeholder="e.g. Spanish" />
+        <button class="go-btn" onclick="submitExtra()">Go →</button>
+      </div>
+      <span class="back-link" onclick="goBack()">← Back</span>
+    </div>
+  </div>
+
+  <!-- State: processing -->
+  <div id="s-processing" class="state">
+    <div class="processing-wrap">
+      <div class="spinner"></div>
+      <span class="processing-label">Processing via OpenRouter...</span>
+    </div>
+  </div>
+
+  <!-- State: result -->
+  <div id="s-result" class="state">
+    <div class="result-wrap">
+      <div id="orig-text" class="text-box original"></div>
+      <div id="res-text" class="text-box result-text"></div>
+      <div class="btn-row">
+        <button class="btn-primary" onclick="doReplace()">Replace ✓</button>
+        <button class="btn-secondary" onclick="doCopy()">Copy</button>
+        <button class="btn-ghost" onclick="goBack()">← Back</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- State: error -->
+  <div id="s-error" class="state">
+    <div class="error-wrap">
+      <div class="error-icon">⚠️</div>
+      <div id="error-msg" class="error-msg"></div>
+      <button class="btn-secondary" style="width:120px" onclick="goBack()">← Back</button>
+    </div>
+  </div>
+
+  <!-- State: empty clipboard -->
+  <div id="s-empty" class="state">
+    <div class="empty-wrap">
+      <div class="empty-icon">📋</div>
+      <div>Nothing in clipboard.<br>Copy some text first, then press<br><strong style="color:#A89FFF">⌘ Shift F</strong></div>
+      <button class="btn-ghost" onclick="closeOverlay()">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+  // State — plain vars, no top-level __TAURI__ access
+  var currentText   = '';
+  var resultText    = '';
+  var currentAction = '';
+  var toastTimer    = null;
+
+  // Helper: safely call __TAURI__ invoke (always lazy)
+  function invoke(cmd, args) {
+    return window.__TAURI__.core.invoke(cmd, args || {});
+  }
+
+  // Wait for __TAURI__ to be ready, then register event listeners
+  function waitForTauri(cb) {
+    if (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.event) {
+      cb();
+    } else {
+      setTimeout(function() { waitForTauri(cb); }, 50);
+    }
+  }
+
+  // Load text and show actions — called on focus AND on event
+  function loadAndShow() {
+    invoke('get_text').then(function(text) {
+      if (text && text.trim()) {
+        currentText = text;
+        updatePreview(currentText);
+        showState('s-actions');
+      } else {
+        updatePreview('');
+        showState('s-empty');
+      }
+    }).catch(function() {
+      showState('s-empty');
+    });
+  }
+
+  // On window focus (covers race condition where event fires before listener ready)
+  window.addEventListener('focus', function() {
+    // Small delay so Rust state is set before we read it
+    setTimeout(loadAndShow, 30);
+  });
+
+  waitForTauri(function() {
+    var listen = window.__TAURI__.event.listen;
+
+    // Also listen to events as backup
+    listen('spell:ready', function() { loadAndShow(); });
+    listen('spell:empty', function() {
+      updatePreview('');
+      showState('s-empty');
+    });
+  });
+
+  // ── UI helpers ─────────────────────────────────────────────────
+  function showState(id) {
+    document.querySelectorAll('.state').forEach(function(el) {
+      el.classList.remove('active');
+    });
+    document.getElementById(id).classList.add('active');
+  }
+
+  function updatePreview(text) {
+    var el = document.getElementById('text-preview');
+    if (!text) { el.textContent = ''; return; }
+    var t = text.length > 110 ? text.slice(0, 110) + '…' : text;
+    el.textContent = '"' + t + '"';
+  }
+
+  // ── Actions ────────────────────────────────────────────────────
+  window.selectAction = function(action) {
+    currentAction = action;
+    if (action === 'translate') {
+      document.getElementById('extra-label').textContent = 'Translate to language:';
+      var f = document.getElementById('extra-field');
+      f.placeholder = 'e.g. Spanish, French, Hindi…';
+      f.value = '';
+      showState('s-extra');
+      setTimeout(function() { f.focus(); }, 50);
+    } else if (action === 'instruct') {
+      document.getElementById('extra-label').textContent = 'Your instruction:';
+      var f2 = document.getElementById('extra-field');
+      f2.placeholder = 'e.g. make it formal, shorten this…';
+      f2.value = '';
+      showState('s-extra');
+      setTimeout(function() { f2.focus(); }, 50);
+    } else {
+      runProcess(action, null);
+    }
+  };
+
+  window.submitExtra = function() {
+    var val = document.getElementById('extra-field').value.trim();
+    if (!val) { document.getElementById('extra-field').focus(); return; }
+    runProcess(currentAction, val);
+  };
+
+  function runProcess(action, extra) {
+    showState('s-processing');
+    invoke('process_text', {
+      text: currentText,
+      action: action,
+      extra: extra || null,
+    }).then(function(result) {
+      resultText = result;
+      document.getElementById('orig-text').textContent = currentText;
+      document.getElementById('res-text').textContent  = result;
+      showState('s-result');
+    }).catch(function(err) {
+      document.getElementById('error-msg').textContent = String(err);
+      showState('s-error');
+    });
+  }
+
+  // ── Result actions ─────────────────────────────────────────────
+  window.doReplace = function() {
+    invoke('set_clipboard_text', { text: resultText }).then(function() {
+      showToast('✓ Copied — press ⌘V to paste');
+      setTimeout(closeOverlay, 1400);
+    });
+  };
+
+  window.doCopy = function() {
+    invoke('set_clipboard_text', { text: resultText }).then(function() {
+      showToast('✓ Copied!');
+      setTimeout(closeOverlay, 900);
+    });
+  };
+
+  window.goBack = function() { showState('s-actions'); };
+
+  window.closeOverlay = function() { invoke('close_overlay'); };
+
+  // ── Toast ──────────────────────────────────────────────────────
+  function showToast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function() { t.classList.remove('show'); }, 2000);
+  }
+
+  // ── Keyboard ───────────────────────────────────────────────────
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+      var active = document.querySelector('.state.active');
+      if (active && active.id === 's-actions') closeOverlay();
+      else window.goBack();
+    }
+    if (e.key === 'Enter' && document.getElementById('s-extra').classList.contains('active')) {
+      window.submitExtra();
+    }
+  });
+</script>
+</body>
+</html>

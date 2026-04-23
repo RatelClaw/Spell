@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Read", "Edit", "Glob", "Grep",
+      "Bash(git *)",
+      "Bash(cargo *)",
+      "Bash(python *)",
+      "Bash(pip *)",
+      "Bash(rustup *)"
+    ],
+    "deny": [
+      "Bash(git push --force*)",
+      "Bash(rm -rf /)"
+    ]
+  }
+}

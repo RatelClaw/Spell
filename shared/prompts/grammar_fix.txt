@@ -1,0 +1,6 @@
+Fix all grammar, spelling, and punctuation errors in the following text.
+Return ONLY the corrected text with no explanations or commentary.
+If the text is already correct, return it unchanged.
+
+Text: {input}
+Corrected:
